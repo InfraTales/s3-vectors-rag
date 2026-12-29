@@ -1,6 +1,6 @@
 # Cost
 
-Prices are for us-east-1, from the AWS Price List API, checked on 2026-10-16. The S3 pricing page uses binary units, and so does `scripts/cost-model.ts`: 1 KB = 1,024 bytes, 1 GB = 1,024^3 bytes.
+Every number on this page is an illustrative model, not a measured bill or a production result. Prices are for us-east-1, from the AWS Price List API, checked on 2026-10-16; re-check current pricing before relying on them. The S3 pricing page uses binary units, and so does `scripts/cost-model.ts`: 1 KB = 1,024 bytes, 1 GB = 1,024^3 bytes.
 
 ## Prices used
 
@@ -18,7 +18,7 @@ Prices are for us-east-1, from the AWS Price List API, checked on 2026-10-16. Th
 | OpenSearch Serverless | $0.24 per OCU-hour | USE1-IndexingOCU, USE1-SearchOCU |
 | Aurora Serverless v2 (Aurora Standard) | $0.12 per ACU-hour | Aurora:ServerlessV2Usage |
 
-The offer file versions and the exact quotes are in the article workspace's `sources/aws-facts.md`.
+The usage-type column is the source identifier for each price in the AWS Price List API, so any figure here can be re-derived from the current offer file for that usage type.
 
 ## Size of one vector
 
@@ -43,7 +43,7 @@ For one index of 10 million chunks at 4,236 processed bytes each:
 - Next 9.9 million: 39.06 GB at $0.000001953 per GB = $0.0000763
 - Total: about $0.0000778 per query, or $77.82 for 1 million queries
 
-Split the same 10 million chunks into 100 per-tenant indexes of 100,000, and each query searches only its own tenant's index. That's $0.0000015 per query, or $1.54 for 1 million queries. A vector bucket holds up to 10,000 indexes.
+Split the same 10 million chunks into 100 per-tenant indexes of 100,000 (a hypothetical redesign — the stack in this repo deploys a single index), and each query would search only its own tenant's index. That's $0.0000015 per query, or $1.54 for 1 million queries. A vector bucket holds up to 10,000 indexes.
 
 ## Scenarios
 
@@ -57,7 +57,7 @@ Split the same 10 million chunks into 100 per-tenant indexes of 100,000, and eac
 | 10,000,000 | 1 | 1,000,000 | $3.09 | $2.50 | $77.82 | $87.50 | $171.31 | $84.41 |
 | 10,000,000 | 100 | 1,000,000 | $3.09 | $2.50 | $1.54 | $87.50 | $95.03 | $84.41 |
 
-Assumptions: 10 chunks per document, 300 tokens per chunk for embedding, 20 tokens per question, 1,700 prompt tokens and 200 answer tokens per answer, top 5 results. "Monthly" adds the question embeddings and returned data. Run `npm run cost -- --vectors 2000000 --queries 300000 --indexes 20` for your own numbers.
+Assumptions (illustrative, matching `THIS_REPO` in `scripts/cost-model.ts` and the stack defaults of 1,024 dimensions, 512 MB arm64 functions, top 5, and a 512-token answer cap): 10 chunks per document, 300 tokens per chunk for embedding, 20 tokens per question, 1,700 prompt tokens and 200 answer tokens per answer, top 5 results. The 1,300 non-filterable bytes assume a near-full 1,200-character chunk of mostly single-byte text plus its heading; multi-byte text costs more. "Monthly" adds the question embeddings ($0.04 per 100,000 questions) and returned data, which have no columns of their own, so the shown columns don't add straight to "Monthly". Rows with more than one index are hypothetical: this repo deploys one index. Run `npm run cost -- --vectors 2000000 --queries 300000 --indexes 20` for your own numbers.
 
 Not in the table: AWS Lambda ($0.20 per million arm64 requests and $0.0000133334 per GB-second, with 1 million requests and 400,000 GB-seconds free each month), Amazon S3 storage for the documents, Amazon CloudWatch Logs, and the one alarm.
 

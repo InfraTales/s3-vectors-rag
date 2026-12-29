@@ -1,6 +1,6 @@
 # RAG on Amazon S3 Vectors
 
-Retrieval-augmented generation (RAG) with Amazon S3 Vectors as the vector store and Amazon Bedrock for embeddings and answers. You drop a Markdown or text file into an S3 bucket, and a few seconds later you can ask questions about it. The retrieval layer costs cents a month at 100,000 chunks, and there's no cluster to keep running.
+Retrieval-augmented generation (RAG) with Amazon S3 Vectors as the vector store and Amazon Bedrock for embeddings and answers. You drop a Markdown or text file into an S3 bucket, and once ingest finishes you can ask questions about it. In the illustrative scenario below (100,000 chunks, 100,000 questions a month), the retrieval layer models at $0.44 a month, and there's no cluster to keep running.
 
 Everything is AWS Cloud Development Kit (CDK) v2 in TypeScript, tested without an AWS account.
 
@@ -27,7 +27,7 @@ POST {tenant, question}  ->  Query Lambda (function URL, IAM auth)              
 
 ## What it costs
 
-These are us-east-1 prices from the AWS Price List API, checked on 2026-10-16. `npm run cost` prints this table, and `docs/cost.md` shows the math:
+These are illustrative scenarios, not a measured bill. They use us-east-1 prices from the AWS Price List API, checked on 2026-10-16 (usage types in `docs/cost.md`; re-check current pricing before relying on them), and assume 10 chunks per document, 300 embedding tokens per chunk, a 1,700-token prompt and a 200-token answer per question, and top-5 retrieval. `npm run cost` prints this table, and `docs/cost.md` shows the math:
 
 | Chunks | Questions a month | S3 Vectors (storage + queries) | Answers (Nova Micro) | Monthly total | One-time embed + write |
 |---|---|---|---|---|---|
@@ -36,7 +36,9 @@ These are us-east-1 prices from the AWS Price List API, checked on 2026-10-16. `
 | 10,000,000 in one index | 1,000,000 | $83.41 | $87.50 | $171.31 | $84.41 |
 | 10,000,000 in 100 indexes | 1,000,000 | $7.13 | $87.50 | $95.03 | $84.41 |
 
-At small scale, the model is almost the whole bill. At 10 million chunks, the per-query processing charge grows with the size of the index you search, so splitting by tenant matters. For comparison, an OpenSearch Serverless classic collection bills at least $350.40 a month for compute, and Aurora Serverless v2 held at 0.5 Aurora capacity units (ACU) bills $43.80. Lambda is not in the table. At 100,000 questions a month, it fits inside the monthly free tier of 1 million requests and 400,000 GB-seconds if each answer takes under 8 seconds at 512 MB.
+"Monthly total" also includes embedding each question ($0.04 per 100,000 questions, $0.40 per million), which has no column of its own, so the two cost columns don't add straight to the total. The 100-index row is a hypothetical redesign for comparison: the stack in this repo deploys one index, so that row is not what `npm run deploy` creates today.
+
+At small scale, the model is almost the whole bill. At 10 million chunks, the per-query processing charge grows with the size of the index you search, so splitting by tenant matters. For comparison, an OpenSearch Serverless classic collection bills at least $350.40 a month for compute, and Aurora Serverless v2 held at 0.5 Aurora capacity units (ACU) bills $43.80. Lambda is not in the table. At 100,000 questions a month, the query function alone would fit inside the monthly free tier of 1 million requests and 400,000 GB-seconds if each answer took under 8 seconds at 512 MB; ingest shares that same free tier, so treat this as headroom arithmetic, not a guarantee of a $0 Lambda line.
 
 ## Try it on your laptop
 
@@ -80,10 +82,13 @@ Run `npm run destroy`. The stack deletes the vector bucket and index, since you 
 | [docs/limits.md](docs/limits.md) | The S3 Vectors limits this code relies on, quoted |
 | [docs/security.md](docs/security.md) | Tenant isolation, IAM, prompt injection |
 | [docs/runbook.md](docs/runbook.md) | Failed ingests, re-indexing, changing the model |
+| [docs/local-test-report.md](docs/local-test-report.md) | Dated local test/synth run (local only, not a live AWS deployment) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Layout and what a change needs |
 
 License: MIT-0. This project isn't affiliated with AWS.
 
 ---
 
-Created by Rahul Ladumor / InfraTales
+Created by [Rahul Ladumor](https://rahulladumor.com) / [InfraTales](https://github.com/InfraTales).
+
+Related InfraTales repos: [agentcore-first-agent](https://github.com/InfraTales/agentcore-first-agent) · [bedrock-cost-controls](https://github.com/InfraTales/bedrock-cost-controls) · [agent-evals-ci](https://github.com/InfraTales/agent-evals-ci)
